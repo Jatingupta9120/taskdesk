@@ -46,6 +46,8 @@ object TurnFold {
     private val STEP_KINDS = setOf("tool", "command", "tools", "orchestrator")
     private val CARD_KINDS = setOf("ask", "done", "stack")
     fun isStep(r: Row) = r.kind in STEP_KINDS
+    /** A grey line Hide steps leaves out too: the context compaction. */
+    private fun quietOut(r: Row) = isStep(r) || r.kind == "compact"
     private fun startsTurn(r: Row) = r.kind == "user" && r.by != "orchestrator" && r.queued != true && r.cardQ != true
     /** "Sent now: the current step was stopped": a queued message went in at once; the turn goes on. */
     private fun isSentNow(r: Row) = r.kind == "activity" && r.act == "stop" && (r.text ?: "").startsWith("Sent now")
@@ -100,7 +102,7 @@ object TurnFold {
             val idx = range.toList()
             val running = live && (t == turns.lastIndex || (liveSince != null && idx.any { lastAt(rows[it]) >= liveSince }))
             // Hide steps while the turn runs: the agent's texts as they come, no step lines (the Working line shows the work).
-            if (running) { idx.filter { mode != Mode.HIDE || !isStep(rows[it]) }.forEach { out.add(Out.One(it)) }; return@forEachIndexed }
+            if (running) { idx.filter { mode != Mode.HIDE || !quietOut(rows[it]) }.forEach { out.add(Out.One(it)) }; return@forEachIndexed }
             // The final answer: the last agent text with no card (it is the answer then) and no Stop after it. Hide steps
             // keeps the last text before a Stop: it shows no fold line where the text could open again.
             var final = -1
@@ -113,7 +115,7 @@ object TurnFold {
             val heldSet = held.toHashSet()
             // Hide steps, a finished turn: the person's messages, the final answer, the cards (and errors, activity rows
             // such as "You stopped the agent"); no steps, no texts on the way, no fold line.
-            if (mode == Mode.HIDE) { idx.filter { it !in heldSet || isStop(rows[it]) }.forEach { out.add(Out.One(it)) }; return@forEachIndexed }
+            if (mode == Mode.HIDE) { idx.filter { (it !in heldSet || isStop(rows[it])) && rows[it].kind != "compact" }.forEach { out.add(Out.One(it)) }; return@forEachIndexed }
             // Nothing of the agent's to fold (no step of its own, no Stop): as it is.
             if (held.none { (isStep(rows[it]) && works(rows[it])) || isStop(rows[it]) }) { idx.forEach { out.add(Out.One(it)) }; return@forEachIndexed }
             val ms = workTime(rows, idx, startAt)

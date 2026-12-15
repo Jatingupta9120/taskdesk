@@ -158,9 +158,20 @@ export function shellUnwrap(command: string): string {
 
 const codeLines = (s: string) => s.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
 
-/** The command a person would recognise: wrappers dropped (shellUnwrap), first line only. */
+/** A line that only sets the scene for the next ones (`cd x`, `export A=…`, `set -e`, `source f`, `A=1`). */
+const PREAMBLE = /^(?:cd\s+(?:"[^"]*"|'[^']*'|\S+)|export\s+[A-Za-z_]\w*=.*|set\s+[-+][a-zA-Z]+(?:\s+-o\s+\w+)*|(?:source|\.)\s+\S+|[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*))\s*;?$/;
+
+/** The lines that do the work: wrappers dropped (shellUnwrap), and scene-setting lines before the first real one. */
+function workLines(command: string): string[] {
+  const lines = codeLines(shellUnwrap(command));
+  let i = 0;
+  while (i < lines.length - 1 && PREAMBLE.test(lines[i])) i++;
+  return i ? [shellUnwrap(lines[i]), ...lines.slice(i + 1)] : lines;
+}
+
+/** The command a person would recognise: wrappers dropped (shellUnwrap), first working line only. */
 export function shellCore(command: string): string {
-  return (codeLines(shellUnwrap(command))[0] ?? '').replace(/\s*\\$/, '').trim();
+  return (workLines(command)[0] ?? '').replace(/\s*\\$/, '').trim();
 }
 
 function unquote(s: string): string {
@@ -387,7 +398,7 @@ function commandDraft(o: Record<string, unknown>, onComputer = false): Draft {
   const raw = sfield(o, 'command', 'CommandLine', 'cmd', 'script');
   const core = raw ? shellCore(raw) : '';
   if (!core) return { act: 'command', key: 'Ran a command' };
-  const multi = codeLines(shellUnwrap(raw)).length > 1;
+  const multi = workLines(raw).length > 1;
   const shown = v(core, 100);
   return { act: 'command', key: onComputer ? 'Ran {command} on the computer' : 'Ran {command}', vars: { command: multi && !shown.endsWith('…') ? `${shown} …` : shown } };
 }

@@ -41,6 +41,8 @@ enum TurnFold {
     static let stepKinds: Set<String> = ["tool", "command", "tools", "orchestrator"]
     static let cardKinds: Set<String> = ["ask", "done", "stack"]
     static func isStep(_ r: Row) -> Bool { stepKinds.contains(r.kind) }
+    /// A grey line Hide steps leaves out too: the context compaction.
+    private static func quietOut(_ r: Row) -> Bool { isStep(r) || r.kind == "compact" }
     private static func startsTurn(_ r: Row) -> Bool { r.kind == "user" && r.by != "orchestrator" && r.queued != true && r.cardQ != true }
     /// "Sent now: the current step was stopped": a queued message went in at once; the turn goes on.
     private static func isSentNow(_ r: Row) -> Bool { r.kind == "activity" && r.act == "stop" && (r.text ?? "").hasPrefix("Sent now") }
@@ -97,7 +99,7 @@ enum TurnFold {
             let idx = Array(range)
             let running = live && (t == turns.count - 1 || (liveSince.map { s in idx.contains { lastAt(rows[$0]) >= s } } ?? false))
             // Hide steps while the turn runs: the agent's texts as they come, no step lines (the Working line shows the work).
-            if running { out += idx.filter { mode != .hide || !isStep(rows[$0]) }.map { Out.row($0) }; continue }
+            if running { out += idx.filter { mode != .hide || !quietOut(rows[$0]) }.map { Out.row($0) }; continue }
             // The final answer: the last agent text with no card (it is the answer then) and no Stop after it. Hide steps
             // keeps the last text before a Stop: it shows no fold line where the text could open again.
             var final = -1
@@ -110,7 +112,7 @@ enum TurnFold {
             let heldSet = Set(held)
             // Hide steps, a finished turn: the person's messages, the final answer, the cards (and errors, activity rows
             // such as "You stopped the agent"); no steps, no texts on the way, no fold line.
-            if mode == .hide { out += idx.filter { !heldSet.contains($0) || isStop(rows[$0]) }.map { Out.row($0) }; continue }
+            if mode == .hide { out += idx.filter { (!heldSet.contains($0) || isStop(rows[$0])) && rows[$0].kind != "compact" }.map { Out.row($0) }; continue }
             // Nothing of the agent's to fold (no step of its own, no Stop): as it is.
             guard held.contains(where: { (isStep(rows[$0]) && works(rows[$0])) || isStop(rows[$0]) }) else { out += idx.map { Out.row($0) }; continue }
             let ms = workTime(rows, idx, start: startAt)

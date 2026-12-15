@@ -69,6 +69,11 @@ test('shell wrappers are dropped: bash -lc, cd &&, env, sudo, timeout, set -e', 
   assert.equal(label('Bash', { command: '   \n  ' }), 'Ran a command');
   assert.equal(label('Bash', {}), 'Ran a command');
   assert.equal(label('Bash', { command: ['git', 'status'] }), 'Ran git status', 'a command as a list');
+  // Lines that only set the scene before the work (seen in real chats: "Ran cd /tmp/x …", "Ran export TOKEN=… …").
+  assert.equal(label('Bash', { command: 'cd /tmp/build-fix\nnpm ci\nnpm test' }), 'Ran npm ci …');
+  assert.equal(label('Bash', { command: 'export TOKEN="$(taskdesk secret get X)"\ncurl -s https://api.example.com/v1' }), 'Ran curl -s https://api.example.com/v1');
+  assert.equal(label('Bash', { command: 'set -euo pipefail\ncd "/a b" && make' }), 'Ran make');
+  assert.equal(label('Bash', { command: 'cd /tmp/x' }), 'Ran cd /tmp/x', 'a lone cd is the command');
 });
 
 test('Codex items: command, file changes, web search, MCP', () => {

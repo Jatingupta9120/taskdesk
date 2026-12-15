@@ -1106,7 +1106,7 @@
    ]
   },
   {
-   "name": "Hide steps, several cards: texts between them hidden, compaction and activity rows stay",
+   "name": "Hide steps, several cards: texts between them hidden, activity rows stay, the compaction line goes (a grey line)",
    "mode": "hide",
    "rows": [
     {
@@ -1150,7 +1150,6 @@
    "want": [
     "u1",
     "k1",
-    "c1",
     "x1",
     "d1"
    ]
@@ -1545,6 +1544,56 @@
     "a1",
     "u2",
     "[Worked for 1m: t2]",
+    "a2"
+   ]
+  },
+  {
+   "name": "Hide steps leaves out the compaction line too (a grey line), in a finished and a running turn",
+   "mode": "hide",
+   "live": true,
+   "rows": [
+    {
+     "id": "u1",
+     "kind": "user",
+     "at": 1700000000000,
+     "by": "person"
+    },
+    {
+     "id": "c1",
+     "kind": "compact",
+     "at": 1700000001000
+    },
+    {
+     "id": "t1",
+     "kind": "tools",
+     "at": 1700000002000
+    },
+    {
+     "id": "a1",
+     "kind": "assistant",
+     "at": 1700000003000
+    },
+    {
+     "id": "u2",
+     "kind": "user",
+     "at": 1700000010000,
+     "by": "person"
+    },
+    {
+     "id": "c2",
+     "kind": "compact",
+     "at": 1700000011000
+    },
+    {
+     "id": "a2",
+     "kind": "assistant",
+     "at": 1700000012000
+    }
+   ],
+   "want": [
+    "u1",
+    "a1",
+    "u2",
     "a2"
    ]
   }

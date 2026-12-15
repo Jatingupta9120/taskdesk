@@ -38,6 +38,8 @@ const STEP_KINDS = new Set(['tool', 'command', 'tools', 'orchestrator']);
 const CARD_KINDS = new Set(['ask', 'done', 'stack']);
 /** A row that is a step: hidden by Hide steps, folded by Fold. */
 export const isStep = (r: FoldRow) => STEP_KINDS.has(r.kind);
+/** A grey line Hide steps leaves out too: the context compaction ("368k → 44k tokens"). */
+const quietOut = (r: FoldRow) => isStep(r) || r.kind === 'compact';
 const startsTurn = (r: FoldRow) => r.kind === 'user' && r.by !== 'orchestrator' && !r.queued && !r.cardQ;
 /** "Sent now: the current step was stopped": a queued message went in at once; the turn goes on, nobody stopped it. */
 const isSentNow = (r: FoldRow) => r.kind === 'activity' && r.act === 'stop' && (r.text ?? '').startsWith('Sent now');
@@ -101,7 +103,7 @@ export function foldTurns(rows: FoldRow[], o: { mode: ChatSteps; live?: boolean;
     const idx = Array.from({ length: b - a }, (_, k) => a + k);
     const running = o.live && (t === turns.length - 1 || (o.liveSince != null && idx.some((i) => lastAt(rows[i]) >= o.liveSince!)));
     // Hide steps while the turn runs: the agent's texts as they come, no step lines (the Working line shows the work).
-    if (running) return idx.forEach((i) => (o.mode === 'hide' && isStep(rows[i]) ? null : one(i)));
+    if (running) return idx.forEach((i) => (o.mode === 'hide' && quietOut(rows[i]) ? null : one(i)));
     // The final answer: the last agent text with no card (it is the answer then) and no Stop after it. Hide steps
     // keeps the last text before a Stop: it shows no fold line where the text could open again.
     let final = -1;
@@ -116,7 +118,7 @@ export function foldTurns(rows: FoldRow[], o: { mode: ChatSteps; live?: boolean;
     // as "You stopped the agent"); no steps, no texts on the way, no fold line.
     if (o.mode === 'hide') {
       const hidden = new Set(held);
-      return idx.forEach((i) => (hidden.has(i) && !isStop(rows[i]) ? null : one(i)));
+      return idx.forEach((i) => ((hidden.has(i) && !isStop(rows[i])) || rows[i].kind === 'compact' ? null : one(i)));
     }
     // Nothing of the agent's to fold (no step of its own, no Stop; a command the person ran is theirs): as it is.
     if (!held.some((i) => (isStep(rows[i]) && works(rows[i])) || isStop(rows[i]))) return idx.forEach(one);
